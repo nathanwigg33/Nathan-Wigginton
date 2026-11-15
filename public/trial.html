@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trial by Fire · WhereInTheWord</title>
+<meta name="description" content="Three lives. Verses get harder every level. How far can you go?">
+<meta property="og:title" content="🔥 Trial by Fire · WhereInTheWord">
+<meta property="og:description" content="Three lives. Verses get harder every level. Can you beat my score?">
+<meta property="og:image" content="https://whereintheword.nathanmwiggy.workers.dev/og.png">
+<meta property="og:url" content="https://whereintheword.nathanmwiggy.workers.dev/trial">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a120d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WhereInTheWord">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="flash" id="flash"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand"><img src="logo-96.png" alt="" width="40" height="40"><div><div class="logo">Where<span class="lw">In</span>The<span class="lw">Word</span></div>
+      <div class="sub" id="sub">Trial by Fire</div>
+    </div></div></div>
+    <div class="hbtns">
+      <button class="ib" id="btnSound" aria-label="Toggle sound"></button>
+      <button class="ib" id="btnHelp" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="modes"><a href="./">📖 Daily</a><a href="trial" class="on fire">🔥 Trial by Fire</a></nav>
+
+  <!-- start screen -->
+  <section class="intro" id="intro">
+    <div class="flame">🔥</div>
+    <h1>Trial by Fire</h1>
+    <p>Find as many verses as you can. They start easy and get harder every level.</p>
+    <div class="rules">
+      <div><span>❤️</span>You have <b>3 lives</b>. Pick the wrong book and you lose one.</div>
+      <div><span>🎯</span>Score points for getting close, just like the daily game: testament, book, chapter, verse.</div>
+      <div><span>✖️</span>Every 5 levels your points multiply: ×1.5, ×2, ×2.5…</div>
+      <div><span>🚫</span>No hints. Just you and the Word.</div>
+    </div>
+    <button class="go fire" id="start">START THE TRIAL</button>
+    <div class="bestline" id="bestline"></div>
+  </section>
+
+  <!-- in-run HUD -->
+  <div class="hud" id="hud" style="display:none">
+    <div class="hearts" id="hearts"></div>
+    <div class="lvl"><b id="hLevel">1</b><small>LEVEL</small></div>
+    <div class="hscore"><b id="hScore">0</b><small id="hMult">×1</small></div>
+  </div>
+
+  <section id="play" style="display:none">
+    <div class="card" id="card">
+      <div class="qmeta"><span id="qlabel">Level 1</span><span class="mult" id="qmult">×1</span></div>
+      <div class="vtext" id="vtext"></div>
+      <div class="kjv" id="tlabel">&nbsp;</div>
+    </div>
+
+    <div class="readout">
+      <button class="slot book" id="slotB">Book</button>
+      <button class="slot" id="slotC">Ch</button><span class="colon">:</span>
+      <button class="slot" id="slotV">Vs</button>
+    </div>
+    <div class="hint" id="hint">Tap the book on the shelf where you think this verse lives.</div>
+
+    <div class="shelfwrap" id="shelfwrap">
+      <div class="tlabel">Old Testament</div>
+      <div class="shelf" id="shelfOT"></div>
+      <div class="tlabel">New Testament</div>
+      <div class="shelf" id="shelfNT"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+
+    <div class="sheet" id="sheetC"><div class="sheethead"><span>Chapter</span><small id="chInfo"></small></div><div class="grid" id="gridC"></div></div>
+    <div class="sheet" id="sheetV"><div class="sheethead"><span>Verse</span><small id="vsInfo"></small></div><div class="grid" id="gridV"></div></div>
+
+    <button class="go fire" id="go" disabled>LOCK IT IN</button>
+
+    <div class="reveal" id="reveal">
+      <div class="stamp" id="stamp">BULLSEYE</div>
+      <div class="answer">
+        <div class="lbl">The verse is</div>
+        <div class="ref" id="ansRef"></div>
+        <div class="yours">You guessed <b id="ansYou"></b></div>
+      </div>
+      <div class="rows" id="rows"></div>
+      <div class="qtotal"><span>THIS LEVEL</span><b id="qpts">0</b></div>
+      <a class="ctx" id="ctx" target="_blank" rel="noopener">Read it in context ↗</a>
+      <button class="go fire" id="next">NEXT LEVEL</button>
+    </div>
+  </section>
+
+  <!-- game over -->
+  <section class="over" id="over">
+    <div class="flame">🔥</div>
+    <h2>THE FIRE FADES</h2>
+    <div class="legendline" id="oLevel"></div>
+    <div class="bigscore" id="oScore">0</div>
+    <div class="legendline">POINTS</div>
+    <div class="newbest" id="newbest">NEW PERSONAL BEST!</div>
+    <div class="trail" id="trail"></div>
+    <div class="legendline">🎯 exact verse · 🟩 right chapter · 🟨 right book · 💔 lost a life</div>
+    <button class="go fire" id="share" style="margin-top:18px">SHARE MY SCORE</button>
+    <button class="ghost" id="again">PLAY AGAIN</button>
+    <div class="statsrow" id="oStats"></div>
+    <a class="ghost" href="./" style="display:flex;align-items:center;justify-content:center;text-decoration:none">BACK TO TODAY'S 5 VERSES</a>
+  </section>
+</div>
+
+<div class="wrap" style="padding-top:0"><div class="foot" id="foot"></div></div>
+
+<div class="modal" id="mHelp"><div class="mbox">
+  <button class="close" data-close>&times;</button>
+  <h2>🔥 Trial by Fire</h2>
+  <p>An endless run of verses that start easy and get harder. Play as many times as you like.</p>
+  <ul>
+    <li><b>3 lives.</b> Pick the wrong book and you lose a life. Lose all three and the run is over.</li>
+    <li><b>Points for getting close</b>, just like the daily game: testament 20, book 80, chapter 60, verse 40 (up to 200 per level).</li>
+    <li><b>Multipliers:</b> levels 1–5 ×1, 6–10 ×1.5, 11–15 ×2, 16–20 ×2.5, and so on.</li>
+    <li><b>No hints</b> in this mode.</li>
+  </ul>
+  <p style="color:var(--muted);font-size:13px">Your best score is saved on this device. Share it to challenge your friends.</p>
+  <button class="go fire" data-close>GOT IT</button>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="https://pkg.api.bible/fumsV3.min.js" async></script>
+<script>window.fumsData=window.fumsData||[];window.fums=window.fums||function(){window.fumsData.push(arguments);};</script>
+<script>
+(()=>{
+/* ---------- rules ---------- */
+const LIVES=3;
+const mult = L => 1 + 0.5*Math.floor((L-1)/5);
+// Levels 1–5 most famous verses, then step through the daily game's tiers.
+const tierFor = L => L<=5?0 : L<=10?1 : L<=15?2 : L<=25?3 : 4;
+const fmt = n => n.toLocaleString();
+
+/* ---------- storage ---------- */
+const RKEY='cv_trial_run', SKEY2='cv_trial_stats';
+let run = LS.get(RKEY,null);
+let tstats = LS.get(SKEY2,{best:0,bestLevel:0,runs:0,history:[]});
+const save = () => LS.set(RKEY,run);
+
+/* ---------- verse picking ---------- */
+// Today's daily verses are skipped so this mode never spoils the daily game.
+const dailyKeys = new Set(pickDay(todayNum()).map(q=>`${q.b}:${q.c}:${q.v}`));
+function pickVerse(level){
+  const used=new Set(run.used);
+  for(let t=tierFor(level); t<D.tiers.length; t++){
+    const pool=D.tiers[t].filter(v=>!used.has(`${v[0]}:${v[1]}:${v[2]}`)&&!dailyKeys.has(`${v[0]}:${v[1]}:${v[2]}`));
+    if(pool.length){ const v=pool[Math.floor(Math.random()*pool.length)]; return {b:v[0],c:v[1],v:v[2],kjv:v[3],tier:t}; }
+  }
+  const v=D.tiers[0][Math.floor(Math.random()*D.tiers[0].length)]; return {b:v[0],c:v[1],v:v[2],kjv:v[3],tier:0};
+}
+const textCache={};
+function fetchText(q){
+  const k=`${q.b}:${q.c}:${q.v}`;
+  if(!textCache[k]) textCache[k]=(async()=>{
+    try{
+      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch(`/api/verse?b=${q.b}&c=${q.c}&v=${q.v}`,{signal:ctl.signal}); clearTimeout(to);
+      if(!r.ok) throw 0; const j=await r.json(); if(!j.text) throw 0;
+      return {t:j.text,tr:'NKJV',fums:j.fumsToken};
+    }catch(e){ return {t:q.kjv,tr:'KJV',fums:null}; }
+  })();
+  return textCache[k];
+}
+
+/* ---------- HUD ---------- */
+function renderHUD(breakIdx){
+  $('hearts').innerHTML=[0,1,2].map(i=>`<span class="${i>=run.lives?(i===breakIdx?'breaking':'gone'):''}">❤️</span>`).join('');
+  $('hLevel').textContent=run.level;
+  $('hScore').textContent=fmt(run.score);
+  $('hMult').textContent='×'+mult(run.level);
+}
+function showBest(){
+  $('bestline').innerHTML = tstats.runs ? `Your best: <b>${fmt(tstats.best)}</b> points · level <b>${tstats.bestLevel}</b> · ${tstats.runs} run${tstats.runs>1?'s':''}` : 'Your best score will show here.';
+  $('sub').textContent = tstats.best ? `Trial by Fire · Best ${fmt(tstats.best)}` : 'Trial by Fire';
+}
+
+/* ---------- flow ---------- */
+function startRun(){
+  ac(); SFX.good();
+  run={lives:LIVES,level:1,score:0,used:[],hist:[],cur:null,answered:false};
+  run.cur=pickVerse(1); run.used.push(`${run.cur.b}:${run.cur.c}:${run.cur.v}`); save();
+  $('intro').style.display='none'; $('over').classList.remove('show');
+  $('hud').style.display=''; $('play').style.display='';
+  loadLevel();
+}
+async function loadLevel(){
+  locked=false; guess={b:null,c:null,v:null};
+  const q=run.cur;
+  renderHUD();
+  $('qlabel').textContent=`Level ${run.level}`;
+  $('qmult').textContent='×'+mult(run.level);
+  spines.forEach(s=>{s.className='spine'; s.parentElement.querySelector('.pin')?.remove();});
+  $('reveal').classList.remove('show'); $('go').style.display='block';
+  $('sheetC').classList.remove('show'); $('sheetV').classList.remove('show');
+  $('shelfwrap').style.pointerEvents='';
+  updateReadout();
+  const vt=$('vtext'); vt.textContent='Stoking the fire…'; vt.className='vtext loading';
+  const x=await fetchText(q);
+  if(run.cur!==q) return;
+  q.t=x.t; q.tr=x.tr;
+  vt.textContent=x.t; vt.className='vtext'+(x.t.length>230?' xlong':x.t.length>150?' long':'');
+  $('tlabel').textContent = x.tr==='NKJV'?'New King James Version':'King James Version';
+  $('foot').textContent = x.tr==='NKJV'?NKJV_NOTICE:KJV_NOTICE;
+  if(x.fums) trackFums(x.fums);
+  $('card').animate([{opacity:0,transform:'translateY(10px) scale(.98)'},{opacity:1,transform:'none'}],{duration:350,easing:'ease-out'});
+  // Line up the next verse in the background so the next level loads instantly.
+  if(!run.next){ run.next=pickVerse(run.level+1); save(); }
+  fetchText(run.next);
+}
+
+$('go').onclick=()=>{
+  if($('go').disabled||locked||!run||!run.cur||!run.cur.t) return; locked=true; ac();
+  const q=run.cur, s=score(guess,q), m=mult(run.level), pts=Math.round(s.total*m), lost=guess.b!==q.b;
+  run.score+=pts; if(lost) run.lives--;
+  const mark = s.vq==='exact'&&s.cq==='exact'&&s.bq==='exact' ? '🎯' : s.cq==='exact' ? '🟩' : s.bq==='exact' ? '🟨' : '💔';
+  run.hist.push({b:q.b,c:q.c,v:q.v,g:{...guess},pts,lost,mark});
+  run.answered=true; save();
+  showReveal(q,{...guess},s,m,pts,lost);
+};
+
+function showReveal(q,g,s,m,pts,lost){
+  $('sheetC').classList.remove('show'); $('sheetV').classList.remove('show'); $('go').style.display='none';
+  $('shelfwrap').style.pointerEvents='none';
+  spines.forEach((sp,i)=>{ sp.className='spine'+(i===q.b?' correct':(i===g.b?' wrong':' dim')); });
+  if(g.b!==q.b){ const pin=document.createElement('span'); pin.className='pin'; pin.textContent='📍'; pin.style.bottom=(9+spines[g.b].offsetHeight+1)+'px'; spines[g.b].parentElement.appendChild(pin); }
+  $('ansRef').textContent=ref(q.b,q.c,q.v);
+  $('ansYou').textContent=ref(g.b,g.c,g.v);
+  $('ctx').href=`https://www.biblegateway.com/passage/?search=${encodeURIComponent(BOOKS[q.b]+' '+q.c)}&version=${q.tr==='NKJV'?'NKJV':'KJV'}`;
+  const testName=q.b<39?'Old Testament':'New Testament';
+  const items=[
+    ['Testament', s.tq, s.t, 20, s.tq==='exact'?testName:`It's in the ${testName}`],
+    ['Book', s.bq, s.b, 80, s.bq==='exact'?BOOKS[q.b]:`${s.bd} book${s.bd>1?'s':''} away on the shelf`],
+    ['Chapter', s.cq, s.c, 60, g.b!==q.b?'Needs the right book':(s.cq==='exact'?`Chapter ${q.c}`:`${Math.abs(g.c-q.c)} chapter${Math.abs(g.c-q.c)>1?'s':''} off`)],
+    ['Verse', s.vq, s.v, 40, (g.b!==q.b||g.c!==q.c)?'Needs the right chapter':(s.vq==='exact'?`Verse ${q.v}`:`${Math.abs(g.v-q.v)} verse${Math.abs(g.v-q.v)>1?'s':''} off`)],
+  ];
+  const extra=[];
+  if(m>1) extra.push(['multi',`Level ${run.level} multiplier`,`×${m}`,`+${pts-s.total} bonus points`]);
+  if(lost) extra.push(['life','Wrong book','−1 ❤️', run.lives>0?`${run.lives} ${run.lives>1?'lives':'life'} left`:'No lives left']);
+  $('rows').innerHTML=items.map(it=>`<div class="row ${it[1]}"><div class="dot"></div><div class="what">${it[0]}<small>${it[4]}</small></div><div class="pts">0<span style="font-size:11px;color:var(--muted)">/${it[3]}</span></div></div>`).join('')
+    + extra.map(e=>`<div class="row ${e[0]}"><div class="dot"></div><div class="what">${e[1]}<small>${e[3]}</small></div><div class="pts">${e[2]}</div></div>`).join('');
+  const st=$('stamp'); st.className='stamp';
+  st.textContent = s.total===200?'BULLSEYE':lost?(run.lives>0?'−1 LIFE':'GAME OVER'):s.c===60?'SO CLOSE':'RIGHT BOOK';
+  $('reveal').classList.add('show');
+  $('next').textContent = run.lives>0?'NEXT LEVEL':'SEE RESULTS';
+  $('qpts').textContent='0';
+  setTimeout(()=>$('reveal').scrollIntoView({behavior:'smooth',block:'start'}),60);
+  const rows=[...$('rows').children]; let runPts=0;
+  rows.forEach((r,i)=>setTimeout(()=>{
+    r.classList.add('in');
+    if(i<items.length){ const it=items[i]; countUp(r.querySelector('.pts'),it[2],380,v=>`${v}<span style="font-size:11px;color:var(--muted)">/${it[3]}</span>`);
+      const from=runPts; runPts+=it[2]; countUp($('qpts'),runPts,380,v=>fmt(v),from);
+      if(it[1]==='exact'){ SFX.tick(i); buzz(12); } else if(it[1]==='partial'){ tone(440,.08,'triangle',.06); } }
+    else if(rows[i].classList.contains('multi')){ countUp($('qpts'),pts,500,v=>fmt(v),runPts); floatPts(r,'×'+m); SFX.tick(5); }
+    else if(rows[i].classList.contains('life')){ heartBreak(); }
+  }, 450+i*420));
+  setTimeout(()=>{
+    const card=$('reveal').getBoundingClientRect();
+    if(s.total===200){ SFX.bull(); flash(); burst(innerWidth/2,card.top+60,160,1.3); setTimeout(()=>burst(innerWidth*.2,card.top+100,60,1),200); setTimeout(()=>burst(innerWidth*.8,card.top+100,60,1),350); buzz([30,40,60]); }
+    else if(!lost){ SFX.good(); burst(innerWidth/2,card.top+60,s.c===60?90:50,.9); buzz(25); }
+    if(st.textContent) st.classList.add('on');
+    $('hScore').textContent=fmt(run.score);
+  }, 450+rows.length*420+120);
+}
+function heartBreak(){
+  renderHUD(run.lives);
+  const f=$('flash'); f.classList.add('red'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); setTimeout(()=>f.classList.remove('red'),900);
+  SFX.meh(); buzz([60,40,90]);
+  $('hud').classList.add('shake'); setTimeout(()=>$('hud').classList.remove('shake'),400);
+}
+
+$('next').onclick=()=>{
+  SFX.tap();
+  if(run.lives<=0){ gameOver(true); return; }
+  run.level++; run.cur=run.next||pickVerse(run.level); run.next=null; run.answered=false;
+  run.used.push(`${run.cur.b}:${run.cur.c}:${run.cur.v}`); save();
+  loadLevel(); scrollTo({top:0,behavior:'smooth'});
+};
+
+function gameOver(animate){
+  const final=run.score, reached=run.level, newBest=final>tstats.best&&final>0;
+  if(!run.recorded){
+    tstats.runs++; tstats.history.push(final); if(tstats.history.length>200) tstats.history.shift();
+    if(final>tstats.best) tstats.best=final;
+    if(reached>tstats.bestLevel) tstats.bestLevel=reached;
+    LS.set(SKEY2,tstats); run.recorded=true; run.newBest=newBest;
+  }
+  LS.set('cv_trial_last',{score:final,level:reached,trail:run.hist.map(h=>h.mark).join('')});
+  $('hud').style.display='none'; $('play').style.display='none'; $('intro').style.display='none';
+  $('over').classList.add('show');
+  $('oLevel').textContent=`You reached level ${reached}`;
+  $('trail').textContent=run.hist.map(h=>h.mark).join('');
+  $('newbest').classList.toggle('on',!!run.newBest);
+  const avg=tstats.history.length?Math.round(tstats.history.reduce((a,b)=>a+b,0)/tstats.history.length):0;
+  $('oStats').innerHTML=[['Best',fmt(tstats.best)],['Top level',tstats.bestLevel],['Average',fmt(avg)],['Runs',tstats.runs]].map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+  showBest();
+  scrollTo({top:0,behavior:animate?'smooth':'auto'});
+  const nb=!!run.newBest;
+  if(animate){
+    countUp($('oScore'),final,1800,v=>fmt(v));
+    setTimeout(()=>{ if(nb){ SFX.fanfare(); flash(); burst(innerWidth/2,innerHeight*.3,220,1.5); setTimeout(()=>burst(innerWidth*.15,innerHeight*.35,90,1.2),300); setTimeout(()=>burst(innerWidth*.85,innerHeight*.35,90,1.2),500); buzz([40,60,80]); } else { SFX.good(); burst(innerWidth/2,innerHeight*.3,80,1); } },1800);
+  } else $('oScore').textContent=fmt(final);
+  LS.set(RKEY,null); lastRun=run; run=null;
+}
+let lastRun=null;
+function shareText(){
+  const r=lastRun||{}, last=LS.get('cv_trial_last',{});
+  const trail=(last.trail||'');
+  return `WhereInTheWord 🔥 Trial by Fire\nScore: ${fmt(last.score||0)} · Level ${last.level||1}\n${location.origin}/trial\n\n${trail.length>40?trail.slice(0,40)+'…':trail}`;
+}
+$('share').onclick=()=>{ SFX.tap(); shareOrCopy(shareText()); };
+$('again').onclick=()=>startRun();
+$('start').onclick=()=>startRun();
+
+/* ---------- modals ---------- */
+document.querySelectorAll('.modal').forEach(m=>{ m.addEventListener('click',e=>{ if(e.target===m||e.target.hasAttribute('data-close')){ m.classList.remove('show'); LS.set('cv_seenhelp_trial',true); } }); });
+$('btnHelp').onclick=()=>openM('mHelp');
+
+/* ---------- init ---------- */
+drawSoundIcon(); buildShelf(); showBest();
+$('foot').textContent=NKJV_NOTICE;
+if(run && run.lives>0 && run.cur){
+  // Resume a run in progress (a refresh doesn't give you a fresh verse).
+  $('intro').style.display='none'; $('hud').style.display=''; $('play').style.display='';
+  if(run.answered){ $('next').onclick(); } else loadLevel();
+} else if(run && run.lives<=0){
+  gameOver(false);
+}
+window.__TF={get run(){return run}, pickVerse, mult, tierFor, shareText};
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "7d15392ab29b4a2280c54d2026ca2a85"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

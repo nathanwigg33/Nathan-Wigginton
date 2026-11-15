@@ -3,6 +3,9 @@
   "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "kv_namespaces": [
+    { "binding": "VERSES", "id": "ae7b3f74290c45068a3d6fddca8bdaa9" }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

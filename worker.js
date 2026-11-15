@@ -40,19 +40,31 @@ async function bibleId(env){
 
 function clean(s){ return String(s||'').replace(/[¶¶]/g,'').replace(/^\s*\[?\d+\]?\s*/,'').replace(/\s+/g,' ').trim(); }
 
+const VERSE_TTL = 60*60*24*28; // refresh well inside API.Bible's 30-day caching rule
+
 async function getVerse(env, id, q){
   const vid = `${USFM[q.b]}.${q.c}.${q.v}`;
+  const kvKey = `v1:${id}:${vid}`;
+  // 1) Global cache (KV), shared by every Cloudflare location
+  if (env.VERSES) {
+    const hit = await env.VERSES.get(kvKey, 'json');
+    if (hit) return hit;
+  }
+  // 2) Local edge cache (fallback if KV isn't bound)
   const cache = caches.default, key = new Request(`https://cache.verse-find/v/${id}/${vid}`);
-  const hit = await cache.match(key); if (hit) return hit.json();
+  if (!env.VERSES) { const h = await cache.match(key); if (h) return h.json(); }
   const url = `${API}/bibles/${id}/verses/${vid}?content-type=text&include-notes=false&include-titles=false&include-chapter-numbers=false&include-verse-numbers=false&fums-version=3`;
   const r = await fetch(url, {headers:{'api-key':env.API_BIBLE_KEY}});
   if (!r.ok) throw new Error(`verse ${vid} ${r.status}`);
   const j = await r.json();
   const out = {text: clean(j.data?.content), copyright: j.data?.copyright || '', fumsToken: j.meta?.fumsToken || null};
-  // Cache well under API.Bible's 30-day refresh rule.
-  await cache.put(key, json(out, 200, {'cache-control':'max-age=604800'}));
+  if (env.VERSES) await env.VERSES.put(kvKey, JSON.stringify(out), {expirationTtl: VERSE_TTL});
+  else await cache.put(key, json(out, 200, {'cache-control':'max-age=604800'}));
   return out;
 }
+
+// Only verses from the game's pools can be requested (protects the API.Bible quota).
+const ALLOWED = new Set(POOLS.flat().map(v => v.join(':')));
 
 export default {
   async fetch(request, env) {
@@ -67,6 +79,18 @@ export default {
         const picks = pickDay(d);
         const verses = await Promise.all(picks.map(q => getVerse(env, id, q).then(x => ({...q, ...x}))));
         return json({puzzle:d, translation:'NKJV', verses}, 200, {'cache-control':'public, max-age=600'});
+      } catch (e) {
+        return json({error:'upstream', detail:String(e.message||e)}, 502);
+      }
+    }
+    if (url.pathname === '/api/verse') {
+      if (!env.API_BIBLE_KEY) return json({error:'no_key'}, 503);
+      const q = {b:+url.searchParams.get('b'), c:+url.searchParams.get('c'), v:+url.searchParams.get('v')};
+      if (!ALLOWED.has(`${q.b}:${q.c}:${q.v}`)) return json({error:'not_in_game'}, 400);
+      try {
+        const id = await bibleId(env);
+        const x = await getVerse(env, id, q);
+        return json({...q, translation:'NKJV', ...x}, 200, {'cache-control':'public, max-age=3600'});
       } catch (e) {
         return json({error:'upstream', detail:String(e.message||e)}, 502);
       }
