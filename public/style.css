@@ -255,3 +255,15 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-in
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 .trail{font-size:16px;letter-spacing:2px;line-height:1.6;margin:12px 4px;word-break:break-all}
 .legendline{font-size:11.5px;color:var(--muted);margin-top:-4px}
+
+/* ---------- version picker + credit ---------- */
+.trbtn{cursor:pointer;user-select:none}
+.trbtn .trchg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;border:1px solid rgba(138,106,60,.45);font-size:10px;letter-spacing:.08em;color:#7a5a2e}
+.trlist{display:grid;gap:7px;margin:6px 0 10px}
+.tropt{display:grid;grid-template-columns:56px 1fr;align-items:center;text-align:left;gap:8px;padding:11px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(227,184,96,.15)}
+.tropt b{font-family:var(--display);color:var(--gold2);font-size:15px}
+.tropt span{font-size:14px;color:var(--text)}
+.tropt.on{border-color:var(--gold);background:rgba(227,184,96,.14);box-shadow:0 0 0 1px var(--gold) inset}
+.credit{font-family:var(--display);letter-spacing:.08em;font-size:12px;color:var(--muted);margin-bottom:6px}
+.credit b{color:var(--gold)}
+.foot a{color:var(--gold)}

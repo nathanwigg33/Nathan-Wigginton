@@ -133,6 +133,8 @@
     <li><b>No hints</b> in this mode.</li>
   </ul>
   <p style="color:var(--muted);font-size:13px">Your best score is saved on this device. Share it to challenge your friends.</p>
+  <p style="color:var(--muted);font-size:13px">Tap the version name under a verse to switch Bibles.</p>
+  <p class="credit" style="text-align:center;margin-top:14px">Created by <b>Nathan Wigginton</b></p>
   <button class="go fire" data-close>GOT IT</button>
 </div></div>
 
@@ -168,19 +170,15 @@ function pickVerse(level){
   }
   const v=D.tiers[0][Math.floor(Math.random()*D.tiers[0].length)]; return {b:v[0],c:v[1],v:v[2],kjv:v[3],tier:0};
 }
-const textCache={};
-function fetchText(q){
-  const k=`${q.b}:${q.c}:${q.v}`;
-  if(!textCache[k]) textCache[k]=(async()=>{
-    try{
-      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),6000);
-      const r=await fetch(`/api/verse?b=${q.b}&c=${q.c}&v=${q.v}`,{signal:ctl.signal}); clearTimeout(to);
-      if(!r.ok) throw 0; const j=await r.json(); if(!j.text) throw 0;
-      return {t:j.text,tr:'NKJV',fums:j.fumsToken};
-    }catch(e){ return {t:q.kjv,tr:'KJV',fums:null}; }
-  })();
-  return textCache[k];
-}
+const fetchText = q => fetchVerseText(q, q.kjv);
+window.onVersionChange=async()=>{
+  if(!run||!run.cur||$('play').style.display==='none') { showVersion(TR); return; }
+  const q=run.cur, vt=$('vtext'); vt.textContent='Stoking the fire…'; vt.className='vtext loading';
+  const x=await fetchText(q); if(run.cur!==q) return;
+  q.t=x.t; q.tr=x.tr; vt.textContent=x.t; vt.className='vtext'+(x.t.length>230?' xlong':x.t.length>150?' long':'');
+  showVersion(x.tr); if(x.fums) trackFums(x.fums);
+  if(run.next) fetchText(run.next);
+};
 
 /* ---------- HUD ---------- */
 function renderHUD(breakIdx){
@@ -219,8 +217,7 @@ async function loadLevel(){
   if(run.cur!==q) return;
   q.t=x.t; q.tr=x.tr;
   vt.textContent=x.t; vt.className='vtext'+(x.t.length>230?' xlong':x.t.length>150?' long':'');
-  $('tlabel').textContent = x.tr==='NKJV'?'New King James Version':'King James Version';
-  $('foot').textContent = x.tr==='NKJV'?NKJV_NOTICE:KJV_NOTICE;
+  showVersion(x.tr);
   if(x.fums) trackFums(x.fums);
   $('card').animate([{opacity:0,transform:'translateY(10px) scale(.98)'},{opacity:1,transform:'none'}],{duration:350,easing:'ease-out'});
   // Line up the next verse in the background so the next level loads instantly.
@@ -337,7 +334,7 @@ $('btnHelp').onclick=()=>openM('mHelp');
 
 /* ---------- init ---------- */
 drawSoundIcon(); buildShelf(); showBest();
-$('foot').textContent=NKJV_NOTICE;
+showVersion(TR);
 if(run && run.lives>0 && run.cur){
   // Resume a run in progress (a refresh doesn't give you a fresh verse).
   $('intro').style.display='none'; $('hud').style.display=''; $('play').style.display='';

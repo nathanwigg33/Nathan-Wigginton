@@ -120,6 +120,8 @@
   </table>
   <p>Stuck? Tap <b>💡 Book clue</b> (−15) for a clue about the book, or <b>💡 Context clue</b> (−15) for what's happening in that part of the story.</p>
   <p style="color:var(--muted);font-size:13px">You only earn chapter points if you found the right book, and verse points only if you found the right chapter. Everyone gets the same five verses each day, and a new set comes out at midnight.</p>
+  <p style="color:var(--muted);font-size:13px">Prefer a different Bible? Tap the version name under any verse to switch between NIV, ESV, NKJV, NLT, CSB and KJV.</p>
+  <p class="credit" style="text-align:center;margin-top:14px">Created by <b>Nathan Wigginton</b></p>
   <button class="go" data-close>LET'S GO</button>
 </div></div>
 
@@ -182,7 +184,7 @@ function loadQ(){
   $('qlabel').textContent=`Verse ${qi+1} · ${TIERS[q.tier].name}`;
   $('qdiff').innerHTML=[1,2,3].map(i=>`<i class="${i<=TIERS[q.tier].lvl?'on':''}"></i>`).join('');
   const vt=$('vtext'); vt.textContent=q.t; vt.className='vtext'+(q.t.length>230?' xlong':q.t.length>150?' long':'');
-  $('tlabel').textContent = q.tr==='NKJV'?'New King James Version':'King James Version';
+  showVersion(q.tr);
   if(q.fums) trackFums(q.fums);
   renderHints();
   spines.forEach(s=>{s.className='spine'; s.parentElement.querySelector('.pin')?.remove();});
@@ -321,24 +323,36 @@ $('btnStats').onclick=()=>{
 /* ---------- init ---------- */
 const dt=new Date(); $('sub').textContent=`No. ${PUZ} · ${dt.toLocaleDateString(undefined,{month:'short',day:'numeric'})}`;
 drawSoundIcon(); buildShelf();
-async function loadVerses(){
-  const cached=LS.get('cv_text_'+PUZ,null);
+// Today's five verses in the chosen version (cached per day + version on this device).
+async function loadVerses(tr){
+  if(tr==='KJV') return pickDay(PUZ).map(q=>({...q,tr:'KJV'}));
+  const ck='cv_text_'+PUZ+'_'+tr, cached=LS.get(ck,null);
   if(cached&&cached.length===5) return cached;
   try{
     const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),6000);
-    const r=await fetch('/api/day?d='+PUZ,{signal:ctl.signal}); clearTimeout(to);
+    const r=await fetch(`/api/day?d=${PUZ}&t=${tr}`,{signal:ctl.signal}); clearTimeout(to);
     if(!r.ok) throw 0; const j=await r.json();
-    const out=j.verses.map(v=>({b:v.b,c:v.c,v:v.v,tier:v.tier,t:v.text,tr:'NKJV',fums:v.fumsToken}));
+    const out=j.verses.map(v=>({b:v.b,c:v.c,v:v.v,tier:v.tier,t:v.text,tr,fums:v.fumsToken}));
     if(out.length!==5||out.some(x=>!x.t)) throw 0;
-    LS.set('cv_text_'+PUZ,out.map(x=>({...x,fums:null}))); return out;
-  }catch(e){ return null; }
+    LS.set(ck,out.map(x=>({...x,fums:null}))); return out;
+  }catch(e){ return tr!=='NKJV' ? loadVerses('NKJV') : null; }
 }
+// Switching versions only changes the wording; answers and scores stay.
+window.onVersionChange=async tr=>{
+  const vt=$('vtext'), playing=$('play').style.display!=='none';
+  if(playing){ vt.textContent='Opening the scroll…'; vt.className='vtext loading'; }
+  const remote=await loadVerses(tr);
+  QS = remote || pickDay(PUZ).map(q=>({...q,tr:'KJV'}));
+  window.__CV.QS=QS;
+  if(playing){ const q=QS[qi]; vt.textContent=q.t; vt.className='vtext'+(q.t.length>230?' xlong':q.t.length>150?' long':''); if(q.fums) trackFums(q.fums); }
+  showVersion(QS[0].tr);
+};
 (async()=>{
   const vt=$('vtext'); vt.textContent='Opening the scroll…'; vt.className='vtext loading';
-  const remote=await loadVerses();
+  const remote=await loadVerses(TR);
   if(remote) QS=remote;
   window.__CV.QS=QS;
-  $('foot').textContent = QS[0].tr==='NKJV'?NKJV_NOTICE:KJV_NOTICE;
+  showVersion(QS[0].tr);
   if(isDone()){ qi=QS.length-1; showFinal(false); }
   else {
     qi=state.answers.length;

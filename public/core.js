@@ -15,8 +15,7 @@ const GENRES = [
   {n:"Revelation",a:65,b:65, c:"#4a1418"},
 ];
 const genreOf = b => GENRES.find(g=>b>=g.a&&b<=g.b);
-const NKJV_NOTICE="Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.";
-const KJV_NOTICE="Scripture from the King James Version (public domain).";
+
 
 /* ---------- daily puzzle selection (shared so other modes can avoid today's verses) ---------- */
 const EPOCH = Date.UTC(2026,10,7);
@@ -171,3 +170,63 @@ async function shareOrCopy(text){
 function openM(id){ $(id).classList.add('show'); }
 $('btnSound').onclick=()=>{ soundOn=!soundOn; LS.set('cv_sound',soundOn); drawSoundIcon(); if(soundOn)SFX.good(); };
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- Bible versions ---------- */
+// KJV is public domain and built in. The others come through the Worker (see worker.js),
+// which falls back to "no_key" if a version's API key hasn't been added yet.
+const VERSIONS = [
+  {id:'NIV',  name:'New International Version', notice:'Scripture quotations taken from The Holy Bible, New International Version® NIV®. Copyright © 1973, 1978, 1984, 2011 by Biblica, Inc.™ Used by permission. All rights reserved worldwide.'},
+  {id:'ESV',  name:'English Standard Version', notice:'Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.', link:['https://www.esv.org','esv.org']},
+  {id:'NKJV', name:'New King James Version', notice:'Scripture taken from the New King James Version®. Copyright © 1982 by Thomas Nelson. Used by permission. All rights reserved.'},
+  {id:'NLT',  name:'New Living Translation', notice:'Scripture quotations are taken from the Holy Bible, New Living Translation, copyright © 1996, 2004, 2015 by Tyndale House Foundation. Used by permission of Tyndale House Publishers, Carol Stream, Illinois 60188. All rights reserved.'},
+  {id:'CSB',  name:'Christian Standard Bible', notice:'Scripture quotations marked CSB have been taken from the Christian Standard Bible®, Copyright © 2017 by Holman Bible Publishers. Used by permission. Christian Standard Bible® and CSB® are federally registered trademarks of Holman Bible Publishers.'},
+  {id:'KJV',  name:'King James Version', notice:'Scripture from the King James Version (public domain).'},
+];
+const verInfo = id => VERSIONS.find(v=>v.id===id) || VERSIONS[VERSIONS.length-1];
+let TR = LS.get('cv_tr','NIV'); if(!VERSIONS.some(v=>v.id===TR)) TR='NIV';
+const esc = s => String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+
+// Fetch one game verse in the chosen version; falls back to the built-in KJV text.
+const _vcache={};
+function fetchVerseText(q, kjvText, tr=TR){
+  const k=`${tr}:${q.b}:${q.c}:${q.v}`;
+  if(tr==='KJV') return Promise.resolve({t:kjvText,tr:'KJV',fums:null});
+  if(!_vcache[k]) _vcache[k]=(async()=>{
+    try{
+      const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),6000);
+      const r=await fetch(`/api/verse?b=${q.b}&c=${q.c}&v=${q.v}&t=${tr}`,{signal:ctl.signal}); clearTimeout(to);
+      if(!r.ok) throw 0; const j=await r.json(); if(!j.text) throw 0;
+      return {t:j.text,tr,fums:j.fumsToken||null};
+    }catch(e){ delete _vcache[k]; return tr!=='NKJV' ? fetchVerseText(q,kjvText,'NKJV') : {t:kjvText,tr:'KJV',fums:null}; }
+  })();
+  return _vcache[k];
+}
+
+let _warned={};
+// Shows which version is on screen; warns once if the chosen one wasn't available.
+function showVersion(shownTr){
+  const v=verInfo(shownTr);
+  const el=$('tlabel'); if(el){ el.innerHTML=`${esc(v.name)} (${v.id}) <span class="trchg">Change ▾</span>`; el.classList.add('trbtn'); }
+  if(shownTr!==TR && !_warned[TR]){ _warned[TR]=1; toast(`${TR} isn't available right now. Showing ${shownTr}.`); }
+  const f=$('foot');
+  if(f) f.innerHTML=`<div class="credit">Created by <b>Nathan Wigginton</b></div>${esc(v.notice)}${v.link?` <a href="${v.link[0]}" target="_blank" rel="noopener">${v.link[1]}</a>`:''}`;
+}
+
+function buildVersionPicker(){
+  const m=document.createElement('div'); m.className='modal'; m.id='mTr';
+  m.innerHTML=`<div class="mbox"><button class="close" data-close>&times;</button><h2>Bible version</h2>
+    <div class="trlist">${VERSIONS.map(v=>`<button class="tropt" data-tr="${v.id}"><b>${v.id}</b><span>${esc(v.name)}</span></button>`).join('')}</div>
+    <p style="color:var(--muted);font-size:12.5px">Your choice is saved on this device. It changes the wording only. The verses and scoring stay the same.</p></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click',e=>{
+    const b=e.target.closest('.tropt');
+    if(b){ TR=b.dataset.tr; LS.set('cv_tr',TR); _warned={}; m.classList.remove('show'); SFX.tap(); markVersion(); if(window.onVersionChange) window.onVersionChange(TR); return; }
+    if(e.target===m||e.target.hasAttribute('data-close')) m.classList.remove('show');
+  });
+  const markVersion=()=>m.querySelectorAll('.tropt').forEach(b=>b.classList.toggle('on',b.dataset.tr===TR));
+  markVersion();
+  const open=()=>{ markVersion(); m.classList.add('show'); };
+  if($('tlabel')) $('tlabel').onclick=open;
+  if($('btnVer')) $('btnVer').onclick=open;
+}
+buildVersionPicker();
