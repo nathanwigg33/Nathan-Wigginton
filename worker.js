@@ -39,19 +39,31 @@ const NAMES = ["Genesis","Exodus","Leviticus","Numbers","Deuteronomy","Joshua","
 function keyFor(env, t){ const src=VERSIONS[t].src; return src==='apibible'?env.API_BIBLE_KEY:src==='esv'?env.ESV_API_KEY:env.NLT_API_KEY; }
 
 // API.Bible: find the bibleId for an abbreviation among the Bibles this key can use.
+// Cache helpers: a cache problem must never break a request (or cause repeat API calls).
+async function kvGet(env, k, type){ try { return env.VERSES ? await env.VERSES.get(k, type) : null; } catch(e){ return null; } }
+async function kvPut(env, k, v, ttl){ try { if (env.VERSES) await env.VERSES.put(k, v, {expirationTtl: ttl}); } catch(e){} }
+
 async function bibleId(env, t){
   const override = env['BIBLE_ID_'+t] || (t==='NKJV' && env.BIBLE_ID);
   if (override) return override;
   const kvKey = `bibleid:${t}`;
-  if (env.VERSES) { const hit = await env.VERSES.get(kvKey); if (hit) return hit; }
+  if (env.VERSES) {
+    const hit = await kvGet(env, kvKey);
+    if (hit === 'MISSING') throw new Error(`${t} is not enabled for this API.Bible key`);
+    if (hit) return hit;
+  }
   const r = await fetch(`${API}/bibles?language=eng`, {headers:{'api-key':env.API_BIBLE_KEY}});
   if (!r.ok) throw new Error('bibles lookup '+r.status);
   const list = (await r.json()).data || [];
   const up = s => String(s||'').toUpperCase().replace(/[^A-Z]/g,'');
   const b = list.find(x => up(x.abbreviation)===t || up(x.abbreviationLocal)===t)
          || list.find(x => up(x.abbreviation).startsWith(t) || up(x.abbreviationLocal).startsWith(t));
-  if (!b) throw new Error(`${t} is not enabled for this API.Bible key`);
-  if (env.VERSES) await env.VERSES.put(kvKey, b.id, {expirationTtl: 60*60*24*7});
+  if (!b) {
+    // Remember the miss so we don't spend an API call asking again on every request.
+    await kvPut(env, kvKey, 'MISSING', 60*60*6);
+    throw new Error(`${t} is not enabled for this API.Bible key`);
+  }
+  await kvPut(env, kvKey, b.id, 60*60*24*7);
   return b.id;
 }
 
@@ -98,17 +110,17 @@ const TTL = {apibible: DAY*28, nlt: DAY*28, esv: DAY}; // ESV: Crossway allows a
 async function getVerse(env, t, q){
   const src = VERSIONS[t].src;
   const kvKey = `v2:${t}:${q.b}:${q.c}:${q.v}`;
-  if (env.VERSES) { const hit = await env.VERSES.get(kvKey, 'json'); if (hit) return hit; }
+  const hit = await kvGet(env, kvKey, 'json'); if (hit) return hit;
   const out = src==='apibible' ? await fetchApiBible(env, t, q) : src==='esv' ? await fetchEsv(env, q) : await fetchNlt(env, q);
   if (!out.text) throw new Error(`${t} returned no text`);
   if (env.VERSES) {
     let ok = true;
     if (src==='esv') { // keep well under Crossway's 500-verse cache limit
       const ck = `esvcount:${new Date().toISOString().slice(0,10)}`;
-      const n = parseInt(await env.VERSES.get(ck) || '0', 10);
-      if (n >= 400) ok = false; else await env.VERSES.put(ck, String(n+1), {expirationTtl: DAY*2});
+      const n = parseInt(await kvGet(env, ck) || '0', 10);
+      if (n >= 400) ok = false; else await kvPut(env, ck, String(n+1), DAY*2);
     }
-    if (ok) await env.VERSES.put(kvKey, JSON.stringify(out), {expirationTtl: TTL[src]});
+    if (ok) await kvPut(env, kvKey, JSON.stringify(out), TTL[src]);
   }
   return out;
 }
