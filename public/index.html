@@ -327,12 +327,12 @@ drawSoundIcon(); buildShelf();
 async function loadVerses(tr){
   if(tr==='KJV') return pickDay(PUZ).map(q=>({...q,tr:'KJV'}));
   const ck='cv_text_'+PUZ+'_'+tr, cached=LS.get(ck,null);
-  if(cached&&cached.length===5) return cached;
+  if(cached&&cached.length===5) return cached.map(x=>({...x,t:stripLabels(x.t,x)}));
   try{
     const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),6000);
     const r=await fetch(`/api/day?d=${PUZ}&t=${tr}`,{signal:ctl.signal}); clearTimeout(to);
     if(!r.ok) throw 0; const j=await r.json();
-    const out=j.verses.map(v=>({b:v.b,c:v.c,v:v.v,tier:v.tier,t:v.text,tr,fums:v.fumsToken}));
+    const out=j.verses.map(v=>({b:v.b,c:v.c,v:v.v,tier:v.tier,t:stripLabels(v.text,v),tr,fums:v.fumsToken}));
     if(out.length!==5||out.some(x=>!x.t)) throw 0;
     LS.set(ck,out.map(x=>({...x,fums:null}))); return out;
   }catch(e){ return tr!=='NKJV' ? loadVerses('NKJV') : null; }

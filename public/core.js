@@ -186,6 +186,16 @@ const verInfo = id => VERSIONS.find(v=>v.id===id) || VERSIONS[VERSIONS.length-1]
 let TR = LS.get('cv_tr','NIV'); if(!VERSIONS.some(v=>v.id===TR)) TR='NIV';
 const esc = s => String(s).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
+// Remove a chapter label ("Psalm 91") or psalm title that some versions put at the start of a verse.
+function stripLabels(text, q){
+  let t=String(text||'');
+  const nm=BOOKS[q.b], names=[nm, nm.replace(/s$/,''), ABBR[q.b]].map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  t=t.replace(new RegExp('^\\s*(?:'+names.join('|')+')\\.?\\s*'+q.c+'(?::\\d+)?\\b[\\s.:]*','i'),'');
+  const SUP=/^\s*(?:(?:for the (?:director|choir ?director|chief musician|music director|leader)[^.]*\.)|(?:(?:a )?(?:psalm|song|prayer|maskil|miktam|shiggaion|contemplation|michtam)(?: of| by| for)?[^.]{0,80}\.)|(?:of (?:david|asaph|solomon|moses|heman|ethan|the sons of korah)[^.]*\.))\s*/i;
+  if(q.b===18&&q.v<=2) for(let i=0;i<3&&SUP.test(t);i++) t=t.replace(SUP,'');
+  return t.trim();
+}
+
 // Fetch one game verse in the chosen version; falls back to the built-in KJV text.
 const _vcache={};
 function fetchVerseText(q, kjvText, tr=TR){
@@ -196,7 +206,7 @@ function fetchVerseText(q, kjvText, tr=TR){
       const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),6000);
       const r=await fetch(`/api/verse?b=${q.b}&c=${q.c}&v=${q.v}&t=${tr}`,{signal:ctl.signal}); clearTimeout(to);
       if(!r.ok) throw 0; const j=await r.json(); if(!j.text) throw 0;
-      return {t:j.text,tr,fums:j.fumsToken||null};
+      return {t:stripLabels(j.text,q)||kjvText,tr,fums:j.fumsToken||null};
     }catch(e){ delete _vcache[k]; return tr!=='NKJV' ? fetchVerseText(q,kjvText,'NKJV') : {t:kjvText,tr:'KJV',fums:null}; }
   })();
   return _vcache[k];
